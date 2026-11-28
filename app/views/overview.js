@@ -23,7 +23,7 @@ export function renderKpiStrip(summary) {
       <article class="kpi-card tone-amber">
         <div class="kpi-label">Total Outflows</div>
         <div class="kpi-value">${fmtCurrency(summary.totalOutflows)}</div>
-        <div class="kpi-note">${spentPct}% of ${fmtCurrency(summary.operatingBudget)} living plan</div>
+        <div class="kpi-note">${fmtCurrency(summary.operatingSpent)} living spend · ${spentPct}% of ${fmtCurrency(summary.operatingBudget)} plan</div>
       </article>
       <article class="kpi-card tone-sage">
         <div class="kpi-label">Safe to Spend</div>
