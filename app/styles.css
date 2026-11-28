@@ -193,12 +193,29 @@ html, body {
   min-width: 0;
 }
 
+/* Compact rollover state pill: the table header already says Rollover. */
+.rollover-pill {
+  min-width: 40px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.rollover-pill.is-on {
+  background: var(--accent-sage-soft);
+  color: #195d44;
+}
+
+.rollover-pill.is-off {
+  background: var(--bg-muted);
+  color: var(--ink-secondary);
+}
+
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 13px 22px;
+  padding: 9px 22px;
   background: rgba(255, 255, 255, 0.92);
   border-bottom: 1px solid var(--border-subtle);
   position: sticky;
@@ -264,7 +281,7 @@ html, body {
 .mobile-add-btn { display: none; }
 
 .app-view {
-  padding: 13px 20px 20px;
+  padding: 11px 20px 12px;
   max-width: 1120px;
   width: 100%;
 }
@@ -340,7 +357,7 @@ html, body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 13px 16px;
+  padding: 10px 15px;
   box-shadow: var(--shadow-card);
 }
 
@@ -349,7 +366,7 @@ html, body {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 9px;
+  margin-bottom: 7px;
 }
 
 .card-title {
@@ -378,8 +395,8 @@ html, body {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 11px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .kpi-card {
@@ -432,14 +449,14 @@ html, body {
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 11px;
   align-items: start;
 }
 
 .stack-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 11px;
   min-width: 0;
 }
 
@@ -447,7 +464,7 @@ html, body {
 .health-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .health-row {
@@ -547,7 +564,7 @@ html, body {
 .bills-mini-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .bill-mini-item {
@@ -555,7 +572,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg-paper);
   border: 1px solid var(--border-subtle);
@@ -606,8 +623,8 @@ html, body {
 .rule-banner {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 11px;
+  margin-bottom: 9px;
 }
 
 .segmented-bar {
@@ -616,7 +633,7 @@ html, body {
   border-radius: 99px;
   overflow: hidden;
   background: var(--bg-muted);
-  margin: 10px 0 8px;
+  margin: 8px 0 6px;
 }
 
 .seg-needs { background: var(--accent-forest); }
@@ -634,10 +651,14 @@ html, body {
 
 .rule-legend strong { color: var(--ink-primary); }
 
+/* Two-column envelope board on desktop: Needs beside Wants, Savings beside the
+   add-envelope form, so the whole budget page fits one 1280x800 screenshot
+   with nothing cut off at the fold. Rows align to the top of their grid row. */
 .envelope-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
 }
 
 .envelope-table {
@@ -651,12 +672,12 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-muted);
-  padding: 7px 10px;
+  padding: 5px 7px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .envelope-table td {
-  padding: 9px 10px;
+  padding: 5px 7px;
   border-bottom: 1px solid var(--bg-muted);
   vertical-align: middle;
 }
@@ -670,8 +691,8 @@ html, body {
 }
 
 .limit-input {
-  width: 78px;
-  padding: 4px 7px;
+  width: 60px;
+  padding: 4px 5px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   font-family: var(--font-sans);
@@ -682,8 +703,8 @@ html, body {
 }
 
 .step-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 22px;
   border: 1px solid var(--border-strong);
   background: var(--bg-paper);
   border-radius: 5px;
@@ -745,7 +766,7 @@ html, body {
 .bills-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 11px;
   align-items: start;
 }
 
@@ -765,7 +786,7 @@ html, body {
 }
 
 .cal-cell {
-  min-height: 70px;
+  min-height: 60px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 4px 5px;
@@ -977,6 +998,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent-forest); }
   .goals-grid {
     grid-template-columns: 1fr;
   }
+
+  .envelope-groups { grid-template-columns: 1fr; }
 
   .donut-layout { grid-template-columns: 120px minmax(0, 1fr); }
   .cal-cell { min-height: 54px; padding: 3px; }

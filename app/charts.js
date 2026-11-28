@@ -2,11 +2,11 @@
 
 export function renderCashflowChart(series) {
   const width = 560;
-  const height = 196;
+  const height = 164;
   const padL = 44;
   const padR = 14;
-  const padT = 18;
-  const padB = 30;
+  const padT = 12;
+  const padB = 26;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
   const maxVal = Math.max(9000, ...series.map((d) => d.income)) * 1.08;

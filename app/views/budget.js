@@ -66,7 +66,6 @@ export function renderEnvelopeGroup(title, groupKey, items) {
   const groupSpent = items.reduce((s, i) => s + i.spent, 0);
 
   const rows = items.map((cat) => {
-    const pct = Math.min(100, cat.pct);
     const statusTag = cat.remaining < 0
       ? `<span class="tag tag-over">-${fmtCurrency(Math.abs(cat.remaining))}</span>`
       : cat.status === 'settled'
@@ -76,9 +75,6 @@ export function renderEnvelopeGroup(title, groupKey, items) {
       <tr>
         <td>
           <div class="health-name"><span class="cat-dot" style="background:${cat.color}"></span>${escapeHtml(cat.name)}</div>
-          <div class="bar-track" style="height:6px;margin-top:6px;max-width:210px">
-            <div class="bar-fill ${cat.status === 'ok' ? '' : cat.status}" style="width:${pct}%"></div>
-          </div>
         </td>
         <td class="num">
           <div class="limit-editor">
@@ -90,7 +86,7 @@ export function renderEnvelopeGroup(title, groupKey, items) {
         <td class="num" style="font-weight:700">${fmtCurrency(cat.spent)}</td>
         <td class="num">${statusTag}</td>
         <td class="num">
-          <button class="btn-ghost btn-sm" type="button" data-rollover-id="${cat.id}">${cat.rollover ? 'Rollover On' : 'Monthly Reset'}</button>
+          <button class="btn-ghost btn-sm rollover-pill ${cat.rollover ? 'is-on' : 'is-off'}" type="button" data-rollover-id="${cat.id}" aria-label="Toggle rollover for ${escapeHtml(cat.name)}" title="${cat.rollover ? 'Rollover on — unused funds carry to next month' : 'Monthly reset — unused funds return to unassigned'}">${cat.rollover ? 'On' : 'Off'}</button>
         </td>
       </tr>
     `;
@@ -133,7 +129,7 @@ export function render(container, state, ctx) {
       ${renderEnvelopeGroup('Flexible Wants & Lifestyle', 'wants', wants)}
       ${renderEnvelopeGroup('Savings Reserves & Debt Reduction', 'savings', savings)}
 
-      <section class="card">
+      <section class="card add-envelope-card">
         <div class="card-head">
           <h2 class="card-title">Add New Budget Envelope</h2>
           <span class="card-meta">Custom categories update all charts immediately</span>

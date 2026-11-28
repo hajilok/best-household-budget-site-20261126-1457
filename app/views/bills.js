@@ -97,7 +97,7 @@ export function render(container, state, ctx) {
             <h2 class="card-title">Recurring Schedule</h2>
             <span class="card-meta">Check off bills as cleared</span>
           </div>
-          <div class="bills-mini-list" style="max-height:365px;overflow-y:auto;padding-right:2px">${billRows}</div>
+          <div class="bills-mini-list" style="max-height:300px;overflow-y:auto;padding-right:2px">${billRows}</div>
         </section>
 
         <section class="card">
