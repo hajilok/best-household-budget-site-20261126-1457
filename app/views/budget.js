@@ -146,14 +146,14 @@ export function render(container, state, ctx) {
             <span class="card-meta">Custom categories update all charts immediately</span>
           </div>
           <form id="add-envelope-form">
-            <div style="display:flex;gap:10px;align-items:center">
+            <div style="display:flex;gap:8px;align-items:center">
               <input class="input-control" style="flex:1;min-width:0" name="name" type="text" placeholder="e.g., Pet Care &amp; Vet Reserve" aria-label="Envelope name" required maxlength="60">
-              <select class="select-control" style="flex:0 0 92px" name="group" aria-label="Envelope group">
+              <select class="select-control" style="flex:0 0 76px" name="group" aria-label="Envelope group">
                 <option value="needs">Needs</option>
                 <option value="wants" selected>Wants</option>
                 <option value="savings">Savings</option>
               </select>
-              <input class="input-control" style="flex:0 0 104px" name="budget" type="number" min="0" step="10" placeholder="Monthly $" aria-label="Monthly amount" required>
+              <input class="input-control" style="flex:0 0 88px;min-width:0" name="budget" type="number" min="0" step="10" placeholder="Monthly $" aria-label="Monthly amount" required>
             </div>
             <div style="display:flex;align-items:center;gap:14px;margin-top:12px">
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#4e5c57"><input type="checkbox" name="rollover" checked> Rollover</label>
