@@ -1,185 +1,186 @@
-// Main application shell, hash router, modal controller, and lazy route loader.
+// Hearthledger shell: hash routing, the top bar, the sidebar chrome and the
+// quick-add dialog. One render pass per navigation: refresh the chrome
+// (badges, unassigned pill, runway), then hand the view container to the
+// route's page module. Transactions and Paycheck Tools load lazily so the
+// first load stays small; the four screenshot routes load with the shell.
+
 import {
   loadBudgetState,
+  saveBudgetState,
   resetBudgetState,
-  getMonthSummary,
+  buildMonthFacts,
   addTransaction,
   fmtCurrency,
 } from './store.js';
-import { renderOverviewView } from './views/overview.js';
+import { render as renderOverview } from './views/overview.js';
+import { render as renderBudget } from './views/budget.js';
+import { render as renderBills } from './views/bills.js';
+import { render as renderGoals } from './views/goals.js';
+import { HOUSEHOLD_PROFILE } from './data/household-data.js';
 
 const ROUTES = {
   overview: {
     title: 'Household Overview',
     subtitle: 'Elena & Samira Brooks · Tacoma, WA',
-    load: async () => ({ render: renderOverviewView }),
+    load: () => Promise.resolve({ render: renderOverview }),
   },
   budget: {
     title: 'Budget Plan & Envelopes',
     subtitle: 'Zero-based allocation & 50 / 30 / 20 balance',
-    load: () => import('./views/budget.js'),
+    load: () => Promise.resolve({ render: renderBudget }),
   },
   transactions: {
     title: 'Transactions Ledger',
-    subtitle: 'Search, filter, and log every household inflow and expense',
+    subtitle: 'Every dollar in and out, searchable by category and member',
     load: () => import('./views/transactions.js'),
   },
   bills: {
     title: 'Bills & Due-Date Calendar',
     subtitle: 'Monthly recurring obligations and payment status',
-    load: () => import('./views/bills.js'),
+    load: () => Promise.resolve({ render: renderBills }),
   },
   goals: {
     title: 'Goals & Debt Payoff Lab',
-    subtitle: 'Emergency runway, sinking funds, and payoff trajectory',
-    load: () => import('./views/goals.js'),
+    subtitle: 'Emergency runway, sinking funds & payoff simulator',
+    load: () => Promise.resolve({ render: renderGoals }),
   },
   planner: {
-    title: 'Paycheck Planner & Tools',
-    subtitle: 'Biweekly split, What-If simulator, and offline backup',
+    title: 'Paycheck Tools',
+    subtitle: 'Biweekly allocation, what-if scenarios & data tools',
     load: () => import('./views/planner.js'),
   },
 };
 
-let appState = loadBudgetState();
+let state = loadBudgetState();
+const viewRoot = document.getElementById('app-view');
+const pageTitle = document.getElementById('page-title');
+const pageSubtitle = document.getElementById('page-subtitle');
+const monthSelect = document.getElementById('month-select');
+const toastRegion = document.getElementById('toast-region');
+const quickDialog = document.getElementById('quick-modal');
+const quickForm = document.getElementById('quick-tx-form');
+const quickCategory = document.getElementById('qt-category');
+const quickDate = document.getElementById('qt-date');
 
-export function showToast(message) {
-  const region = document.getElementById('toast-region');
-  if (!region) return;
-  const el = document.createElement('div');
-  el.className = 'toast-msg';
-  el.textContent = message;
-  region.appendChild(el);
-  window.setTimeout(() => el.remove(), 2600);
+function currentRoute() {
+  const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
+  return ROUTES[hash] ? hash : 'overview';
 }
 
-export function getActiveRoute() {
-  const clean = (window.location.hash || '#/').replace(/^#\/?/, '').split('?')[0].trim();
-  return Object.hasOwn(ROUTES, clean) ? clean : 'overview';
+function showToast(message) {
+  const note = document.createElement('div');
+  note.className = 'toast-msg';
+  note.textContent = message;
+  toastRegion.appendChild(note);
+  window.setTimeout(() => note.remove(), 3600);
 }
 
-export function updateChrome(state) {
-  const summary = getMonthSummary(state);
-  const route = getActiveRoute();
-  const meta = ROUTES[route];
+/** Commit a new state: persist it, repaint chrome + route, then toast. */
+function commit(nextState, message) {
+  state = nextState;
+  saveBudgetState(state);
+  paintRoute();
+  if (message) showToast(message);
+}
 
-  document.getElementById('page-title').textContent = meta.title;
-  document.getElementById('page-subtitle').textContent = meta.subtitle;
+function resetDemo() {
+  state = resetBudgetState();
+  paintRoute();
+  showToast('Reset to the demo household.');
+}
 
-  const monthSelect = document.getElementById('month-select');
+const ctx = { commit, toast: showToast, resetDemo };
+
+/** Sidebar badges, the unassigned-cash pill and the runway mini-card. */
+function paintChrome() {
+  const facts = buildMonthFacts(state);
+
+  const overageBadge = document.getElementById('badge-overages');
+  overageBadge.hidden = facts.overages.length === 0;
+  overageBadge.textContent = String(facts.overages.length);
+
+  const billsBadge = document.getElementById('badge-bills-due');
+  billsBadge.hidden = facts.billTotals.unpaidCount === 0;
+  billsBadge.textContent = String(facts.billTotals.unpaidCount);
+
+  const pill = document.getElementById('assign-status-pill');
+  pill.textContent = facts.unassigned >= 0
+    ? `${fmtCurrency(facts.unassigned)} Ready to Assign`
+    : `${fmtCurrency(-facts.unassigned)} Over-Assigned`;
+  pill.classList.toggle('warn', facts.unassigned < 0);
+
+  const runwayVal = document.getElementById('sidebar-runway-val');
+  runwayVal.textContent = `${facts.runwayMonths.toFixed(1)} mo`;
+  const runwaySub = document.querySelector('#sidebar-runway .runway-mini-sub');
+  if (runwaySub) {
+    runwaySub.textContent = `${fmtCurrency(facts.emergencyGoal.saved)} liquid reserve`;
+  }
+
+  const route = currentRoute();
+  document.querySelectorAll('[data-route]').forEach((link) => {
+    link.classList.toggle('active', link.dataset.route === route);
+  });
+
   if (monthSelect && monthSelect.value !== state.activeMonth) {
     monthSelect.value = state.activeMonth;
   }
-
-  const pill = document.getElementById('assign-status-pill');
-  if (pill) {
-    if (summary.unassigned >= 0) {
-      pill.textContent = `${fmtCurrency(summary.unassigned)} Ready to Assign`;
-      pill.classList.remove('over');
-    } else {
-      pill.textContent = `${fmtCurrency(Math.abs(summary.unassigned))} Over-Allocated`;
-      pill.classList.add('over');
-    }
-  }
-
-  const overBadge = document.getElementById('badge-overages');
-  if (overBadge) {
-    overBadge.hidden = summary.overBudgetCount === 0;
-    overBadge.textContent = String(summary.overBudgetCount);
-  }
-
-  const unpaidBills = state.bills.filter((b) => !b.paid).length;
-  const billsBadge = document.getElementById('badge-bills-due');
-  if (billsBadge) {
-    billsBadge.hidden = unpaidBills === 0;
-    billsBadge.textContent = String(unpaidBills);
-  }
-
-  const runwayVal = document.getElementById('sidebar-runway-val');
-  if (runwayVal) {
-    runwayVal.textContent = `${summary.emergencyMonths.toFixed(1)} mo`;
-  }
-
-  document.querySelectorAll('[data-route]').forEach((link) => {
-    link.classList.toggle('active', link.getAttribute('data-route') === route);
-  });
 }
 
-export function commitState(nextState, toastMsg = '') {
-  appState = nextState;
-  if (toastMsg) showToast(toastMsg);
-  renderCurrentRoute();
+async function paintRoute() {
+  const route = currentRoute();
+  const def = ROUTES[route];
+  pageTitle.textContent = def.title;
+  pageSubtitle.textContent = def.subtitle;
+  paintChrome();
+  const page = await def.load();
+  viewRoot.innerHTML = '';
+  page.render(viewRoot, state, ctx);
+  viewRoot.focus({ preventScroll: true });
 }
 
-export async function renderCurrentRoute() {
-  const route = getActiveRoute();
-  const container = document.getElementById('app-view');
-  updateChrome(appState);
-  try {
-    const mod = await ROUTES[route].load();
-    const renderFn = mod.render || mod.default;
-    renderFn(container, appState, {
-      commit: commitState,
-      toast: showToast,
-      openQuickAdd,
-      resetDemo: () => commitState(resetBudgetState(), 'Demo household data restored.'),
-    });
-  } catch (err) {
-    container.innerHTML = `<div class="card"><h2 class="card-title">Unable to load view</h2><p>${String(err)}</p></div>`;
-  }
-}
-
-export function openQuickAdd(defaultCategory = 'groceries') {
-  const dialog = document.getElementById('quick-modal');
-  const select = document.getElementById('qt-category');
-  select.innerHTML = appState.envelopes
-    .map((e) => `<option value="${e.id}"${e.id === defaultCategory ? ' selected' : ''}>${e.name}</option>`)
+function openQuickAdd() {
+  quickCategory.innerHTML = state.envelopes
+    .map((env) => `<option value="${env.id}">${env.name}</option>`)
     .join('');
-  document.getElementById('qt-date').value = `${appState.activeMonth}-26`;
-  document.getElementById('qt-merchant').value = '';
-  document.getElementById('qt-amount').value = '';
-  if (typeof dialog.showModal === 'function') dialog.showModal();
+  quickDate.value = state.activeMonth === HOUSEHOLD_PROFILE.currentMonth
+    ? HOUSEHOLD_PROFILE.todayIso
+    : `${state.activeMonth}-15`;
+  quickDialog.showModal();
 }
 
-export function initRouter() {
-  const monthSelect = document.getElementById('month-select');
-  monthSelect.addEventListener('change', () => {
-    commitState({ ...appState, activeMonth: monthSelect.value });
+function wireShell() {
+  window.addEventListener('hashchange', paintRoute);
+
+  monthSelect.addEventListener('change', (event) => {
+    state = { ...state, activeMonth: event.target.value };
+    saveBudgetState(state);
+    paintRoute();
   });
 
-  document.getElementById('btn-quick-add').addEventListener('click', () => openQuickAdd());
-  document.getElementById('btn-mobile-add').addEventListener('click', () => openQuickAdd());
+  document.getElementById('btn-quick-add').addEventListener('click', openQuickAdd);
+  document.getElementById('btn-mobile-add').addEventListener('click', openQuickAdd);
+  document.getElementById('btn-close-modal').addEventListener('click', () => quickDialog.close());
+  document.getElementById('btn-cancel-modal').addEventListener('click', () => quickDialog.close());
 
-  const dialog = document.getElementById('quick-modal');
-  const closeModal = () => dialog.close();
-  document.getElementById('btn-close-modal').addEventListener('click', closeModal);
-  document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
-
-  const typeSelect = document.getElementById('qt-type');
-  const catSelect = document.getElementById('qt-category');
-  typeSelect.addEventListener('change', () => {
-    catSelect.disabled = typeSelect.value === 'income';
-  });
-
-  document.getElementById('quick-tx-form').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const fd = new FormData(ev.currentTarget);
-    const amount = Number(fd.get('amount'));
+  quickForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = new FormData(quickForm);
+    const amount = Number(form.get('amount'));
     if (!Number.isFinite(amount) || amount <= 0) return;
-    const next = addTransaction(appState, {
-      type: String(fd.get('type')),
-      date: String(fd.get('date')),
-      merchant: String(fd.get('merchant')),
+    const type = String(form.get('type'));
+    const draft = {
+      type,
+      date: String(form.get('date')),
+      merchant: String(form.get('merchant')),
       amount,
-      category: String(fd.get('category') || 'groceries'),
-      member: String(fd.get('member') || 'Shared'),
-    });
-    dialog.close();
-    commitState(next, `Logged ${fmtCurrency(amount)} for ${String(fd.get('merchant'))}.`);
+      category: type === 'income' ? 'income' : String(form.get('category')),
+      member: String(form.get('member')),
+    };
+    commit(addTransaction(state, draft), `Logged ${fmtCurrency(amount)} — ${draft.merchant}.`);
+    quickForm.reset();
+    quickDialog.close();
   });
-
-  window.addEventListener('hashchange', renderCurrentRoute);
-  renderCurrentRoute();
 }
 
-initRouter();
+wireShell();
+paintRoute();
