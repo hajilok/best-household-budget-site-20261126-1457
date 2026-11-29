@@ -1,34 +1,71 @@
-// Hearthledger entrypoint: hands the static site in.
-//
-// Copies app/ and screenshots/ from this repository into the output
-// directory (MAKEFUN_OUTPUT_DIR outside the grader, /output inside it) and
-// writes /output/dossier.json exactly as the kit's dossier library builds
-// it, so the sealed scorer's rebuild matches byte for byte. Node 22
-// standard library only; no build step, no network, no timestamps — two
-// runs over the same commit write the same bytes.
-
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+// Hearthledger hand-in: copies app/ and screenshots/ into the output
+// directory and writes the dossier buildDossier produces from them.
+// Runs twice in grading; both runs write the same bytes, so there is no
+// clock, no randomness and no ordering left to chance here.
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
-const repoRoot = resolve(fileURLToPath(new URL('.', import.meta.url)));
-const outputDir = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
+const TEXT_MAX_BYTES = 163840;
 
-rmSync(outputDir, { recursive: true, force: true });
-mkdirSync(outputDir, { recursive: true });
-cpSync(join(repoRoot, 'app'), join(outputDir, 'app'), { recursive: true });
-cpSync(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'), { recursive: true });
+function repoRoot() {
+  return dirname(fileURLToPath(import.meta.url));
+}
 
-const dossier = buildDossier(outputDir, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  app_max_files: 993,
-  app_max_bytes: 16777216,
-  app_path_max_bytes: 1000,
-});
-writeFileSync(join(outputDir, 'dossier.json'), dossier);
+function outputDir() {
+  return resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
+}
 
-// The run prints only its destination and dossier size; the bytes on disk
-// are the result, and two runs over one commit must agree on them.
-console.log(`Hearthledger entry handed in: ${outputDir} (dossier ${dossier.length} bytes).`);
+function isPlainEntry(path) {
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (!info) return false;
+  return info.isFile() || info.isDirectory();
+}
+
+function copyTree(source, target) {
+  let files = 0;
+  let bytes = 0;
+  mkdirSync(target, { recursive: true });
+  const entries = readdirSync(source).sort();
+  for (const name of entries) {
+    const from = join(source, name);
+    const to = join(target, name);
+    const info = statSync(from, { throwIfNoEntry: false });
+    if (!info) continue;
+    if (info.isDirectory()) {
+      const child = copyTree(from, to);
+      files += child.files;
+      bytes += child.bytes;
+    } else if (info.isFile()) {
+      const data = readFileSync(from);
+      writeFileSync(to, data);
+      files += 1;
+      bytes += data.length;
+    }
+    // Anything that is neither a file nor a directory is left out: the
+    // gate only accepts plain files and directories under app/.
+  }
+  return { files, bytes };
+}
+
+function main() {
+  const root = repoRoot();
+  const out = outputDir();
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+
+  const app = copyTree(join(root, 'app'), join(out, 'app'));
+  const shots = copyTree(join(root, 'screenshots'), join(out, 'screenshots'));
+
+  const dossier = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES });
+  writeFileSync(join(out, 'dossier.json'), dossier);
+
+  console.log(
+    'hearthledger: copied ' + app.files + ' app files (' + app.bytes + ' bytes), '
+    + shots.files + ' screenshots (' + shots.bytes + ' bytes), dossier.json '
+    + dossier.length + ' bytes -> ' + out,
+  );
+}
+
+main();

@@ -1,270 +1,150 @@
-// Goals & Debt Payoff Lab: the emergency runway gauge, sinking-fund cards
-// with deposits, and a Snowball vs. Avalanche simulator that projects both
-// payoff paths month by month and draws their balance curves.
+// Goals & Debt: runway KPIs, savings goal cards, the debt table and the
+// Snowball-versus-Avalanche payoff simulator with SVG balance curves.
+import { buildMonthFacts, formatUSD, formatPct, esc, simulatePayoff } from '../store.js';
 
-import { buildMonthFacts, fmtCurrency, depositToGoal } from '../store.js';
+let simExtra = 200;
 
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (ch) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
-  ));
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+
+function debtFreeLabel(months) {
+  const total = 10 + months;
+  const year = 2026 + Math.floor(total / 12);
+  const month = total % 12;
+  return MONTH_NAMES[month] + ' ' + year;
 }
 
-/**
- * Project a payoff plan. Minimums go to every live debt each month, then the
- * extra payment (plus any minimum freed by a cleared debt) attacks the next
- * target: smallest balance first (snowball) or highest APR first (avalanche).
- */
-export function simulatePayoff(debts, extraPerMonth, strategy) {
-  const ordered = debts.slice().sort((a, b) => (
-    strategy === 'avalanche'
-      ? (b.apr - a.apr) || (a.balance - b.balance)
-      : (a.balance - b.balance) || (b.apr - a.apr)
-  ));
-  const live = ordered.map((debt) => ({ ...debt }));
-  const minimums = live.reduce((sum, debt) => sum + debt.minPayment, 0);
-  const monthlyPool = minimums + Math.max(0, extraPerMonth);
+function kpiCard(label, value, sub, accent) {
+  return '<section class="hl-kpi" style="border-top:3px solid ' + accent + '">'
+    + '<div class="hl-kpi-label">' + esc(label) + '</div>'
+    + '<div class="hl-kpi-value">' + esc(value) + '</div>'
+    + '<div class="hl-kpi-sub">' + esc(sub) + '</div>'
+    + '</section>';
+}
 
-  const payoffMonth = new Map();
-  const series = [live.reduce((sum, debt) => sum + debt.balance, 0)];
-  let interestPaid = 0;
-  let month = 0;
-
-  while (live.some((debt) => debt.balance > 0.005) && month < 600) {
-    month += 1;
-    for (const debt of live) {
-      if (debt.balance <= 0) continue;
-      const interest = (debt.balance * debt.apr) / 100 / 12;
-      debt.balance += interest;
-      interestPaid += interest;
-    }
-    let pool = monthlyPool;
-    for (const debt of live) {
-      if (debt.balance <= 0) continue;
-      const due = Math.min(debt.minPayment, debt.balance);
-      debt.balance -= due;
-      pool -= due;
-    }
-    for (const debt of ordered) {
-      const target = live.find((item) => item.id === debt.id);
-      if (!target || target.balance <= 0 || pool <= 0) continue;
-      const extra = Math.min(pool, target.balance);
-      target.balance -= extra;
-      pool -= extra;
-      if (target.balance <= 0.005) payoffMonth.set(debt.id, month);
-    }
-    for (const debt of live) {
-      if (debt.balance <= 0.005 && !payoffMonth.has(debt.id)) payoffMonth.set(debt.id, month);
-    }
-    series.push(Math.max(0, live.reduce((sum, debt) => sum + debt.balance, 0)));
+function totalCurve(result) {
+  const len = result.curves[0] ? result.curves[0].length : 0;
+  const totals = [];
+  for (let m = 0; m < len; m++) {
+    totals.push(result.curves.reduce((t, curve) => t + (curve[m] || 0), 0));
   }
-
-  return {
-    strategy,
-    months: month,
-    interest: Math.round(interestPaid),
-    totalPaid: Math.round(series[0] + interestPaid),
-    order: ordered.map((debt) => ({ ...debt, payoffMonth: payoffMonth.get(debt.id) || month })),
-    series,
-  };
+  return totals;
 }
 
-/** Two payoff curves on one SVG: snowball teal, avalanche amber. */
-function payoffCurves(snowball, avalanche) {
+function payoffChart(snow, av) {
+  const snowTotals = totalCurve(snow);
+  const avTotals = totalCurve(av);
   const width = 560;
-  const height = 190;
-  const padL = 52;
-  const padR = 16;
-  const padT = 14;
-  const padB = 28;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const months = Math.max(snowball.series.length, avalanche.series.length) - 1;
-  const peak = Math.max(snowball.series[0], avalanche.series[0], 1);
-
-  const lineFor = (series, color) => {
-    const points = series.map((balance, i) => {
-      const x = padL + (i / Math.max(1, months)) * plotW;
-      const y = padT + plotH - (balance / peak) * plotH;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const height = 210;
+  const base = 184;
+  const top = 14;
+  const maxMonths = Math.max(snow.months, av.months, 1);
+  const maxTotal = Math.max(snowTotals[0] || 1, avTotals[0] || 1);
+  const x = (m) => 44 + (m / maxMonths) * (width - 54);
+  const y = (v) => base - (v / maxTotal) * (base - top);
+  const grid = [0, 10000, 20000, 30000].map((v) => {
+    if (v > maxTotal) return '';
+    return '<line x1="44" y1="' + y(v) + '" x2="' + width + '" y2="' + y(v) + '" class="hl-gridline" />'
+      + '<text x="38" y="' + (y(v) + 4) + '" text-anchor="end" class="hl-axis">$' + (v / 1000) + 'k</text>';
+  }).join('');
+  const line = (totals, color) => {
+    const pts = totals.map((v, m) => x(m).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+    return '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" />';
   };
+  const endSnow = '<text x="' + (width - 4) + '" y="' + (y(snowTotals[snowTotals.length - 1] || 0) - 6) + '" text-anchor="end" class="hl-axis">Snowball ' + snow.months + ' mo</text>';
+  const endAv = '<text x="' + (width - 4) + '" y="' + (y(avTotals[avTotals.length - 1] || 0) + 16) + '" text-anchor="end" class="hl-axis">Avalanche ' + av.months + ' mo</text>';
+  return '<svg class="hl-chart" width="100%" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Debt payoff curves">'
+    + grid + line(snowTotals, '#2f7d6e') + line(avTotals, '#c07a2a') + endSnow + endAv + '</svg>';
+}
 
-  const gridVals = [0, 0.5, 1].map((frac) => {
-    const value = Math.round(peak * frac);
-    const y = padT + plotH - frac * plotH;
-    return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="#e6dfd3" stroke-width="1"/>
-      <text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#6c7974">${fmtCurrency(value)}</text>
-    `;
-  }).join('');
-
-  const xLabels = [0, Math.round(months / 2), months].map((m) => {
-    const x = padL + (m / Math.max(1, months)) * plotW;
-    return `<text x="${x.toFixed(1)}" y="${height - 9}" text-anchor="middle" font-size="11" fill="#5b6863">Mo ${m}</text>`;
-  }).join('');
-
-  return `
-    <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Debt balance curves for snowball and avalanche payoff plans">
-      ${gridVals}
-      ${lineFor(snowball.series, '#1b4d42')}
-      ${lineFor(avalanche.series, '#c87a19')}
-      ${xLabels}
-    </svg>
-  `;
+function simResults(extra) {
+  const { snowball, avalanche } = simulatePayoff(extra);
+  const savedInterest = snowball.interest - avalanche.interest;
+  const savedMonths = snowball.months - avalanche.months;
+  const verdict = savedMonths > 0
+    ? 'Avalanche clears the same debts ' + savedMonths + ' month' + (savedMonths === 1 ? '' : 's') + ' sooner and saves ' + formatUSD(savedInterest) + ' in interest.'
+    : savedMonths < 0
+      ? 'Snowball clears the same debts ' + (-savedMonths) + ' month' + (savedMonths === -1 ? '' : 's') + ' sooner and saves ' + formatUSD(-savedInterest) + ' in interest.'
+      : 'Both orders finish together this month — the extra payment, not the order, does the work.';
+  return '<div class="hl-sim-results">'
+    + '<div class="hl-sim-box"><h3>Snowball</h3><div class="hl-sim-big">' + snowball.months + ' months</div>'
+    + '<p>Debt-free by ' + debtFreeLabel(snowball.months) + ' &middot; ' + formatUSD(snowball.interest) + ' interest &middot; ' + formatUSD(snowball.totalMin) + '/mo minimums</p></div>'
+    + '<div class="hl-sim-box"><h3>Avalanche</h3><div class="hl-sim-big">' + avalanche.months + ' months</div>'
+    + '<p>Debt-free by ' + debtFreeLabel(avalanche.months) + ' &middot; ' + formatUSD(avalanche.interest) + ' interest &middot; ' + formatUSD(avalanche.totalMin) + '/mo minimums</p></div>'
+    + '</div>'
+    + '<p class="hl-sim-verdict">' + verdict + '</p>'
+    + payoffChart(snowball, avalanche);
 }
 
 function goalCard(goal) {
-  const pct = goal.target > 0 ? Math.round((goal.saved / goal.target) * 100) : 0;
-  const remaining = Math.max(0, goal.target - goal.saved);
-  const monthsLeft = goal.monthly > 0 ? Math.ceil(remaining / goal.monthly) : 0;
-  return `
-    <section class="card goal-card">
-      <div class="card-head">
-        <h2 class="card-title">${escapeHtml(goal.name)}</h2>
-        <span class="tag tag-neutral">${escapeHtml(goal.kind)}</span>
-      </div>
-      <div class="goal-mini-top">
-        <span class="num" style="font-size:15px;font-weight:700">${fmtCurrency(goal.saved)} of ${fmtCurrency(goal.target)}</span>
-        <strong class="num" style="color:#257a5b">${pct}%</strong>
-      </div>
-      <div class="bar-track" style="margin:8px 0">
-        <div class="bar-fill" style="width:${pct}%;background:#257a5b"></div>
-      </div>
-      <p style="margin:0 0 12px;font-size:12.5px;color:#4e5c57">
-        ${fmtCurrency(goal.monthly)} / mo · ${remaining > 0 ? `${fmtCurrency(remaining)} to go · about ${monthsLeft} more month${monthsLeft === 1 ? '' : 's'}` : 'Fully funded'} · target ${escapeHtml(goal.targetDate)}
-      </p>
-      <button class="btn-secondary btn-sm" type="button" data-deposit-goal="${goal.id}" data-deposit-amount="${goal.monthly}" ${remaining <= 0 ? 'disabled' : ''}>Deposit ${fmtCurrency(goal.monthly)}</button>
-    </section>
-  `;
+  const pct = Math.round((goal.saved / goal.target) * 100);
+  return '<article class="hl-goal-card"><div class="hl-card-head"><h3>' + esc(goal.name) + '</h3>'
+    + '<strong>' + pct + '%</strong></div>'
+    + '<p class="hl-health-note">' + esc(goal.note) + '</p>'
+    + '<div class="hl-track hl-track-big"><span style="width:' + pct + '%;background:#2e7d5b"></span></div>'
+    + '<div class="hl-goal-nums"><strong>' + formatUSD(goal.saved) + '</strong><span>of ' + formatUSD(goal.target) + '</span></div>'
+    + '<div class="hl-goal-foot"><span>' + formatUSD(goal.monthly) + '/mo planned</span>'
+    + '<span class="hl-deposit"><input type="number" min="0" step="10" value="50" aria-label="Deposit to ' + esc(goal.name) + '" /><button type="button" class="hl-btn hl-btn-small" data-act="goal-deposit" data-id="' + goal.id + '">Deposit</button></span></div>'
+    + '</article>';
 }
 
-function payoffOrderList(plan, accent) {
-  return `
-    <div class="bill-mini-item" style="align-items:flex-start">
-      <div>
-        <span class="bill-mini-title">${plan.strategy === 'snowball' ? 'Snowball order' : 'Avalanche order'}</span>
-        ${plan.order.map((debt, i) => `
-          <span class="bill-mini-due">${i + 1}. ${escapeHtml(debt.name)} — ${fmtCurrency(debt.balance)} at ${debt.apr.toFixed(1)}% APR · clear by month ${debt.payoffMonth}</span>
-        `).join('')}
-      </div>
-      <span class="tag ${accent} num">${plan.months} mo</span>
-    </div>
-  `;
-}
+export function renderGoals(root, facts) {
+  const f = facts || buildMonthFacts();
+  const emergency = f.goals.find((g) => g.id === 'emergency') || f.goals[0];
+  const runway = emergency ? emergency.saved / Math.max(1, f.needs.planned) : 0;
+  const savedTotal = f.goals.reduce((t, g) => t + g.saved, 0);
+  const targetTotal = f.goals.reduce((t, g) => t + g.target, 0);
+  const race = f.debts.filter((d) => d.race);
+  const raceTotal = race.reduce((t, d) => t + d.balance, 0);
+  const raceMin = race.reduce((t, d) => t + d.min, 0);
+  const snowOrder = [...race].sort((a, b) => a.balance - b.balance).map((d) => d.id);
+  const avOrder = [...race].sort((a, b) => b.apr - a.apr).map((d) => d.id);
 
-// The simulator's knobs live outside render so slider input keeps its place.
-const lab = { strategy: 'snowball', extra: 200 };
+  const debtRows = f.debts.map((debt) => {
+    const strategy = !debt.race
+      ? '<span class="hl-pill hl-pill-gray">Long-term</span>'
+      : '<span class="hl-pill hl-pill-teal">Snowball #' + (snowOrder.indexOf(debt.id) + 1) + '</span> '
+        + '<span class="hl-pill hl-pill-amber">Avalanche #' + (avOrder.indexOf(debt.id) + 1) + '</span>';
+    return '<tr><td>' + esc(debt.name) + '</td><td class="hl-num">' + formatUSD(debt.balance) + '</td>'
+      + '<td class="hl-num">' + debt.apr.toFixed(1) + '%</td><td class="hl-num">' + formatUSD(debt.min) + '</td>'
+      + '<td>' + strategy + '</td></tr>';
+  }).join('');
 
-export function render(container, state, ctx) {
-  const facts = buildMonthFacts(state);
-  const emergency = facts.emergencyGoal;
-  const emergencyPct = emergency.target > 0 ? Math.round((emergency.saved / emergency.target) * 100) : 0;
-  const totalDebt = state.debts.reduce((sum, debt) => sum + debt.balance, 0);
-  const totalMinimums = state.debts.reduce((sum, debt) => sum + debt.minPayment, 0);
+  root.innerHTML =
+    '<div class="hl-kpi-row">'
+    + kpiCard('Emergency Runway', runway.toFixed(1) + ' mo', formatUSD(emergency.saved) + ' liquid reserve', '#2e7d5b')
+    + kpiCard('Saved Across Goals', formatUSD(savedTotal), Math.round((savedTotal / targetTotal) * 100) + '% of ' + formatUSD(targetTotal) + ' combined target', '#2f7d6e')
+    + kpiCard('Total Debt in the Lab', formatUSD(raceTotal), race.length + ' loans in the payoff lab', '#c07a2a')
+    + kpiCard('Monthly Debt Minimums', formatUSD(raceMin), 'plus ' + formatUSD(1985) + ' mortgage', '#33506e')
+    + '</div>'
 
-  const snowball = simulatePayoff(state.debts, lab.extra, 'snowball');
-  const avalanche = simulatePayoff(state.debts, lab.extra, 'avalanche');
-  const shown = lab.strategy === 'snowball' ? snowball : avalanche;
-  const savedVsOther = Math.abs(snowball.interest - avalanche.interest);
-  const cheaper = snowball.interest <= avalanche.interest ? 'Snowball' : 'Avalanche';
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Savings Goals</h2>'
+    + '<span class="hl-muted">Deposits post straight to the goal</span></div>'
+    + '<div class="hl-goal-grid">' + f.goals.map(goalCard).join('') + '</div></section>'
 
-  container.innerHTML = `
-    <div class="overview-grid">
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">Emergency Runway</h2>
-          <span class="tag tag-ok">${emergencyPct}% of 6-month target</span>
-        </div>
-        <p style="margin:0;font-size:13px;color:#4e5c57">
-          <strong style="font-size:26px;color:#1a2421">${facts.runwayMonths.toFixed(1)} mo</strong>
-          &nbsp;of essential spending covered by the ${fmtCurrency(emergency.saved)} liquid reserve.
-        </p>
-        <div class="bar-track" style="margin:12px 0 6px">
-          <div class="bar-fill" style="width:${emergencyPct}%;background:#257a5b"></div>
-        </div>
-        <p style="margin:0;font-size:12.5px;color:#4e5c57">
-          ${fmtCurrency(emergency.saved)} saved of ${fmtCurrency(emergency.target)} · ${fmtCurrency(emergency.monthly)} / mo · fully funded ${escapeHtml(emergency.targetDate)} at this pace.
-        </p>
-      </section>
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Debts &amp; Payoff Order</h2>'
+    + '<span class="hl-muted">The mortgage runs on its own schedule</span></div>'
+    + '<table class="hl-table"><thead><tr><th>Debt</th><th>Balance</th><th>APR</th><th>Minimum</th><th>Race order</th></tr></thead>'
+    + '<tbody>' + debtRows + '</tbody></table></section>'
 
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">Debt Snapshot</h2>
-          <span class="card-meta num">${fmtCurrency(totalMinimums)} / mo minimums</span>
-        </div>
-        <p style="margin:0;font-size:13px;color:#4e5c57">
-          <strong style="font-size:26px;color:#1a2421">${fmtCurrency(totalDebt)}</strong>
-          &nbsp;across ${state.debts.length} balances. Every minimum is already inside the budget envelopes; the simulator below adds an extra monthly payment on top.
-        </p>
-        <p style="margin:10px 0 0;font-size:12.5px;color:#4e5c57">
-          Highest APR first saves the most interest; smallest balance first clears a debt soonest and keeps momentum. Run both and compare.
-        </p>
-      </section>
-    </div>
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Snowball vs Avalanche &mdash; Payoff Lab</h2>'
+    + '<div class="hl-legend"><span><i class="hl-dot" style="background:#2f7d6e"></i>Snowball</span><span><i class="hl-dot" style="background:#c07a2a"></i>Avalanche</span></div></div>'
+    + '<div class="hl-sim-control"><label for="hl-sim-slider">Extra payment each month: <strong id="hl-sim-readout">' + formatUSD(simExtra) + '</strong></label>'
+    + '<input id="hl-sim-slider" type="range" min="0" max="500" step="25" value="' + simExtra + '" aria-label="Extra monthly payment" />'
+    + '<span class="hl-muted">$0 &ndash; $500</span></div>'
+    + '<div id="hl-sim-out">' + simResults(simExtra) + '</div>'
+    + '</section>';
 
-    <div class="goals-grid" style="margin-top:14px">
-      ${state.goals.map(goalCard).join('')}
-    </div>
-
-    <section class="card" style="margin-top:14px">
-      <div class="card-head">
-        <h2 class="card-title">Debt Payoff Lab — Snowball vs. Avalanche</h2>
-        <span class="card-meta">${cheaper} saves ${fmtCurrency(savedVsOther)} in interest at ${fmtCurrency(lab.extra)} / mo extra</span>
-      </div>
-
-      <div class="filter-bar">
-        <button id="btn-strategy-snowball" class="btn-secondary" type="button" aria-pressed="${lab.strategy === 'snowball'}" ${lab.strategy === 'snowball' ? 'style="background:#d8ece3;border-color:#173b34"' : ''}>Snowball · smallest first</button>
-        <button id="btn-strategy-avalanche" class="btn-secondary" type="button" aria-pressed="${lab.strategy === 'avalanche'}" ${lab.strategy === 'avalanche' ? 'style="background:#d8ece3;border-color:#173b34"' : ''}>Avalanche · highest APR first</button>
-        <label class="field" style="flex:1;min-width:220px">
-          <span>Extra payment: <strong class="num">${fmtCurrency(lab.extra)} / mo</strong></span>
-          <input id="lab-extra" type="range" min="0" max="500" step="25" value="${lab.extra}">
-        </label>
-      </div>
-
-      <div class="debt-layout">
-        <div>
-          <div class="chart-wrap">${payoffCurves(snowball, avalanche)}</div>
-          <p style="margin:8px 0 0;font-size:12.5px;color:#4e5c57;display:flex;flex-wrap:wrap;gap:4px 16px">
-            <span style="display:inline-flex;align-items:center;gap:6px"><span class="cat-dot" style="background:#1b4d42"></span>Snowball · ${snowball.months} mo · ${fmtCurrency(snowball.interest)} interest</span>
-            <span style="display:inline-flex;align-items:center;gap:6px"><span class="cat-dot" style="background:#c87a19"></span>Avalanche · ${avalanche.months} mo · ${fmtCurrency(avalanche.interest)} interest</span>
-          </p>
-        </div>
-        <div class="health-list">
-          ${payoffOrderList(snowball, 'tag-ok')}
-          ${payoffOrderList(avalanche, 'tag-warn')}
-          <div class="bill-mini-item">
-            <div>
-              <span class="bill-mini-title">Showing: ${shown.strategy === 'snowball' ? 'Snowball' : 'Avalanche'}</span>
-              <span class="bill-mini-due">Debt-free in ${shown.months} months · ${fmtCurrency(shown.interest)} total interest · ${fmtCurrency(shown.totalPaid)} paid overall</span>
-            </div>
-            <strong class="num" style="color:#1b4d42">${shown.months} mo</strong>
-          </div>
-        </div>
-      </div>
-    </section>
-  `;
-
-  container.querySelectorAll('[data-deposit-goal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-deposit-goal');
-      const amount = Number(btn.getAttribute('data-deposit-amount'));
-      const goal = state.goals.find((item) => item.id === id);
-      ctx.commit(depositToGoal(state, id, amount), `Deposited ${fmtCurrency(amount)} to ${goal.name}.`);
+  const slider = root.querySelector('#hl-sim-slider');
+  if (slider) {
+    slider.addEventListener('input', () => {
+      simExtra = Number(slider.value) || 0;
+      const readout = root.querySelector('#hl-sim-readout');
+      if (readout) readout.textContent = formatUSD(simExtra);
+      const out = root.querySelector('#hl-sim-out');
+      if (out) out.innerHTML = simResults(simExtra);
     });
-  });
-
-  document.getElementById('btn-strategy-snowball').addEventListener('click', () => {
-    lab.strategy = 'snowball';
-    render(container, state, ctx);
-  });
-  document.getElementById('btn-strategy-avalanche').addEventListener('click', () => {
-    lab.strategy = 'avalanche';
-    render(container, state, ctx);
-  });
-  document.getElementById('lab-extra').addEventListener('input', (event) => {
-    lab.extra = Number(event.target.value);
-    render(container, state, ctx);
-  });
+  }
 }
+
+export default renderGoals;

@@ -1,205 +1,159 @@
-// Overview dashboard: KPI cards, paycheck coverage, category health,
-// six-month cash flow, spending donut, upcoming bills and reserves.
+// Overview dashboard: KPIs, paycheck coverage, envelope health,
+// six-month cash flow, spending donut, upcoming bills, savings reserves.
+import { buildMonthFacts, formatUSD, formatPct, esc, TODAY } from '../store.js';
 
-import { buildMonthFacts, fmtCurrency, monthShort, toggleBillPaid } from '../store.js';
-import { renderCashflowChart, renderSpendingDonut } from '../charts.js';
-
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (ch) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
-  ));
+function kpiCard(label, value, sub, accent) {
+  return '<section class="hl-kpi" style="border-top:3px solid ' + accent + '">'
+    + '<div class="hl-kpi-label">' + esc(label) + '</div>'
+    + '<div class="hl-kpi-value">' + esc(value) + '</div>'
+    + '<div class="hl-kpi-sub">' + esc(sub) + '</div>'
+    + '</section>';
 }
 
-function kpiCard(label, value, note, tone) {
-  return `
-    <div class="kpi-card ${tone}">
-      <div class="kpi-label">${label}</div>
-      <div class="kpi-value">${value}</div>
-      <div class="kpi-note">${note}</div>
-    </div>
-  `;
+function payCard(pay, facts) {
+  const short = facts.label.split(' ')[0].slice(0, 3);
+  const width = pay.short ? 100 : Math.max(12, Math.round((pay.remaining / pay.amount) * 100));
+  const barColor = pay.short ? '#c0392b' : '#2e7d5b';
+  const foot = pay.short
+    ? '<span class="hl-red">' + formatUSD(-pay.remaining) + ' short</span>'
+    : '<span class="hl-green">' + formatUSD(pay.remaining) + ' left</span>';
+  return '<div class="hl-pay' + (pay.short ? ' hl-pay-short' : '') + '">'
+    + '<div class="hl-pay-head"><span>' + short + ' ' + pay.date.slice(8, 10) + ' &middot; ' + esc(pay.member) + '</span><strong>' + formatUSD(pay.amount) + '</strong></div>'
+    + '<div class="hl-track"><span style="width:' + width + '%;background:' + barColor + '"></span></div>'
+    + '<div class="hl-pay-sub">Bills ' + short + ' ' + pay.date.slice(8, 10) + '&ndash;' + pay.endDay + ' &middot; ' + formatUSD(pay.windowTotal) + '</div>'
+    + '<div class="hl-pay-foot">' + foot + '</div>'
+    + '</div>';
 }
 
-function coverageCell(pay) {
-  const verdict = pay.short > 0
-    ? `<span class="pc-verdict short">${fmtCurrency(pay.short)} short</span>`
-    : `<span class="pc-verdict ok">${fmtCurrency(pay.left)} left</span>`;
-  return `
-    <article class="paycheck-cell${pay.short > 0 ? ' is-short' : ''}">
-      <div class="pc-top">
-        <span>${escapeHtml(pay.label)}</span>
-        <strong class="num">${fmtCurrency(pay.amount)}</strong>
-      </div>
-      <div class="pc-bar">
-        <div class="bar-fill${pay.short > 0 ? ' over' : ''}" style="width:${pay.coveredPct.toFixed(1)}%"></div>
-      </div>
-      <div class="pc-bottom">
-        <span>${escapeHtml(pay.windowLabel)} · ${fmtCurrency(pay.billsDue)}</span>
-        ${verdict}
-      </div>
-    </article>
-  `;
+function healthRow(row) {
+  const pill = row.status === 'over'
+    ? '<span class="hl-pill hl-pill-red">+' + formatUSD(-row.remaining) + ' over</span>'
+    : row.status === 'paid'
+      ? '<span class="hl-pill hl-pill-gray">Paid</span>'
+      : '<span class="hl-pill hl-pill-green">' + formatUSD(row.remaining) + ' left</span>';
+  const width = Math.min(100, Math.round(row.pct));
+  const color = row.status === 'over' ? '#c0392b' : row.color;
+  return '<div class="hl-health-row">'
+    + '<div class="hl-health-top"><span><i class="hl-dot" style="background:' + row.color + '"></i>' + esc(row.name) + '</span>'
+    + '<span><strong>' + formatUSD(row.spent) + ' / ' + formatUSD(row.cap) + '</strong> ' + pill + '</span></div>'
+    + '<div class="hl-track"><span style="width:' + width + '%;background:' + color + '"></span></div>'
+    + '</div>';
 }
 
-function healthRow(env) {
-  const pct = env.budget > 0 ? Math.min(100, (env.actual / env.budget) * 100) : 0;
-  let status;
-  if (env.actual > env.budget) {
-    status = `<span class="tag tag-over">+${fmtCurrency(env.actual - env.budget)} over</span>`;
-  } else if (env.actual >= env.budget) {
-    status = '<span class="tag tag-neutral">Paid</span>';
-  } else {
-    status = `<span class="tag tag-ok">${fmtCurrency(env.remaining)} left</span>`;
-  }
-  return `
-    <div class="health-row">
-      <div class="health-name">
-        <span class="cat-dot" style="background:${env.color}"></span>${escapeHtml(env.name)}
-      </div>
-      <div class="health-nums">
-        <span class="num">${fmtCurrency(env.actual)} / ${fmtCurrency(env.budget)}</span>
-        ${status}
-      </div>
-      <div class="bar-track">
-        <div class="bar-fill${env.actual > env.budget ? ' over' : ''}" style="width:${pct.toFixed(1)}%;background:${env.color}"></div>
-      </div>
-    </div>
-  `;
+function donutSVG(facts) {
+  const size = 124;
+  const radius = 50;
+  const circ = 2 * Math.PI * radius;
+  let offset = 0;
+  const arcs = facts.donut.map((slice) => {
+    const len = Math.max(0, (slice.pct / 100) * circ - 1.5);
+    const arc = '<circle cx="62" cy="62" r="' + radius + '" fill="none" stroke="' + slice.color
+      + '" stroke-width="22" stroke-dasharray="' + len.toFixed(1) + ' ' + circ.toFixed(1)
+      + '" stroke-dashoffset="' + (-offset).toFixed(1) + '" />';
+    offset += (slice.pct / 100) * circ;
+    return arc;
+  }).join('');
+  return '<svg class="hl-donut" width="' + size + '" height="' + size + '" viewBox="0 0 124 124" role="img" aria-label="Spending breakdown donut">'
+    + '<g transform="rotate(-90 62 62)">' + arcs + '</g>'
+    + '<text x="62" y="58" text-anchor="middle" class="hl-donut-value">' + formatUSD(facts.livingSpend) + '</text>'
+    + '<text x="62" y="76" text-anchor="middle" class="hl-donut-sub">SPENT</text>'
+    + '</svg>';
 }
 
-function upcomingBillRow(bill, month) {
-  const channel = bill.autopay ? 'Autopay' : 'Manual';
-  return `
-    <label class="bill-mini-item">
-      <input type="checkbox" class="bill-check" data-bill="${bill.id}">
-      <span>
-        <span class="bill-mini-title">${escapeHtml(bill.name)}</span>
-        <span class="bill-mini-due">Due ${monthShort(month)} ${bill.day} · ${channel}</span>
-      </span>
-      <strong class="num">${fmtCurrency(bill.amount)}</strong>
-    </label>
-  `;
+function cashflowSVG(facts) {
+  const width = 560;
+  const height = 168;
+  const base = 148;
+  const top = 12;
+  const scale = (base - top) / 9000;
+  const grid = [0, 3000, 6000, 9000].map((v) => {
+    const y = base - v * scale;
+    const label = v === 0 ? '$0' : '$' + (v / 1000) + 'k';
+    return '<line x1="34" y1="' + y + '" x2="' + width + '" y2="' + y + '" class="hl-gridline" />'
+      + '<text x="28" y="' + (y + 4) + '" text-anchor="end" class="hl-axis">' + label + '</text>';
+  }).join('');
+  const groupW = (width - 44) / 6;
+  const bars = facts.cashflow.map((row, i) => {
+    const x0 = 44 + i * groupW + 8;
+    const mk = (value, color, dx) => {
+      const h = Math.max(2, value * scale);
+      return '<rect x="' + (x0 + dx).toFixed(1) + '" y="' + (base - h).toFixed(1)
+        + '" width="15" height="' + h.toFixed(1) + '" rx="2" fill="' + color + '" />';
+    };
+    return mk(row.income, '#1f4d3a', 0)
+      + mk(row.out, '#c07a2a', 19)
+      + mk(row.saved, '#4c9a6d', 38)
+      + '<text x="' + (x0 + 26).toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle" class="hl-axis">' + row.label + '</text>';
+  }).join('');
+  return '<svg class="hl-chart" width="100%" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Six month cash flow chart">'
+    + grid + bars + '</svg>';
 }
 
-const RESERVE_SHORT_NAMES = {
-  '6-Month Emergency Fund': 'Emergency Fund',
-  'Roof & Home Maintenance': 'Roof & Home',
-};
+export function renderOverview(root, facts) {
+  const f = facts || buildMonthFacts();
+  const livingPct = Math.round((f.livingSpend / f.livingPlanned) * 100);
+  const short = f.paychecks.find((p) => p.short);
+  const coverNote = short
+    ? 'Nov ' + short.date.slice(8, 10) + ' is ' + formatUSD(-short.remaining) + ' short &mdash; checking covers it.'
+    : 'Every payday covers its bills with room to spare.';
+  const healthRows = [...f.health]
+    .sort((a, b) => (a.status === 'over' ? 0 : 1) - (b.status === 'over' ? 0 : 1) || b.spent - a.spent)
+    .slice(0, 6)
+    .map(healthRow)
+    .join('');
+  const donutLegend = f.donut.map((slice) => {
+    return '<div class="hl-legend-row"><span><i class="hl-dot" style="background:' + slice.color + '"></i>' + esc(slice.label) + '</span>'
+      + '<strong>' + formatUSD(slice.value) + ' (' + Math.round(slice.pct) + '%)</strong></div>';
+  }).join('');
+  const upcoming = f.dueBills.slice(0, 3).map((bill) => {
+    return '<label class="hl-bill-line"><span class="hl-check" aria-hidden="true"></span>'
+      + '<span class="hl-bill-name">' + esc(bill.name) + '<small>Due ' + f.label.split(' ')[0].slice(0, 3) + ' ' + bill.day + ' &middot; ' + esc(bill.method === 'Autopay' ? 'Autopay' : 'Manual') + '</small></span>'
+      + '<strong>' + formatUSD(bill.amount) + '</strong></label>';
+  }).join('');
+  const reserveCards = f.goals.slice(0, 2).map((goal) => {
+    const pct = Math.round((goal.saved / goal.target) * 100);
+    return '<div class="hl-mini-goal"><div class="hl-mini-head"><span>' + esc(goal.name) + '</span><strong>' + pct + '%</strong></div>'
+      + '<div class="hl-track"><span style="width:' + pct + '%;background:#2e7d5b"></span></div>'
+      + '<div class="hl-mini-sub">' + formatUSD(goal.saved) + ' of ' + formatUSD(goal.target) + '</div></div>';
+  }).join('');
 
-function reserveBox(goal) {
-  const pct = goal.target > 0 ? Math.round((goal.saved / goal.target) * 100) : 0;
-  const shortName = RESERVE_SHORT_NAMES[goal.name] || goal.name;
-  return `
-    <div class="goal-mini-box">
-      <div class="goal-mini-top">
-        <span>${escapeHtml(shortName)}</span>
-        <strong class="num">${pct}%</strong>
-      </div>
-      <div class="bar-track">
-        <div class="bar-fill" style="width:${pct}%;background:#257a5b"></div>
-      </div>
-      <span class="bill-mini-due">${fmtCurrency(goal.saved)} of ${fmtCurrency(goal.target)}</span>
-    </div>
-  `;
+  root.innerHTML =
+    '<div class="hl-kpi-row">'
+    + kpiCard('Monthly Net Income', formatUSD(f.income), '4 paychecks deposited', '#2e7d5b')
+    + kpiCard('Total Outflows', formatUSD(f.outflows), formatUSD(f.livingSpend) + ' living spend &middot; ' + livingPct + '% of ' + formatUSD(f.livingPlanned) + ' plan', '#c07a2a')
+    + kpiCard('Safe to Spend', formatUSD(f.safeToSpend), formatUSD(f.envelopeFree) + ' in envelopes + ' + formatUSD(f.readyToAssign) + ' free', '#2f7d6e')
+    + kpiCard('Monthly Savings Rate', formatPct(f.savingsRate), formatUSD(f.saved) + ' net saved this month', '#33506e')
+    + '</div>'
+
+    + '<section class="hl-card hl-paycheck">'
+    + '<div class="hl-card-head"><div><h2>Paycheck Coverage</h2><p>' + coverNote + '</p></div>'
+    + '<a class="hl-link" href="#/planner">Paycheck Tools &rarr;</a></div>'
+    + '<div class="hl-pay-grid">' + f.paychecks.map((p) => payCard(p, f)).join('') + '</div>'
+    + '</section>'
+
+    + '<div class="hl-ov-grid">'
+    + '<div class="hl-col">'
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Category Budget Health</h2>'
+    + '<a class="hl-link" href="#/budget">Edit all ' + f.envelopes.length + ' envelopes &rarr;</a></div>'
+    + healthRows + '</section>'
+    + '<section class="hl-card"><div class="hl-card-head"><h2>6-Month Cash Flow</h2>'
+    + '<div class="hl-legend"><span><i class="hl-dot" style="background:#1f4d3a"></i>Income</span><span><i class="hl-dot" style="background:#c07a2a"></i>Outflows</span><span><i class="hl-dot" style="background:#4c9a6d"></i>Saved</span></div></div>'
+    + cashflowSVG(f) + '</section>'
+    + '</div>'
+    + '<div class="hl-col">'
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Spending Breakdown</h2>'
+    + '<a class="hl-link" href="#/transactions">View ledger &rarr;</a></div>'
+    + '<div class="hl-donut-wrap">' + donutSVG(f) + '<div class="hl-legend-list">' + donutLegend + '</div></div>'
+    + '</section>'
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Upcoming Bills</h2>'
+    + '<span class="hl-muted">' + formatUSD(f.dueTotal) + ' remaining due</span></div>'
+    + upcoming
+    + '<a class="hl-link" href="#/bills">Open full bill calendar &rarr;</a></section>'
+    + '<section class="hl-card"><div class="hl-card-head"><h2>Savings Reserves</h2>'
+    + '<a class="hl-link" href="#/goals">All goals &amp; debt &rarr;</a></div>'
+    + '<div class="hl-mini-grid">' + reserveCards + '</div></section>'
+    + '</div>'
+    + '</div>';
 }
 
-export function render(container, state, ctx) {
-  const facts = buildMonthFacts(state);
-  const livingPct = Math.round((facts.livingSpent / facts.livingPlanned) * 100);
-
-  container.innerHTML = `
-    <section class="kpi-grid">
-      ${kpiCard('Monthly Net Income', fmtCurrency(facts.income), `${facts.paydays.length} paychecks deposited`, 'tone-sage')}
-      ${kpiCard('Total Outflows', fmtCurrency(facts.totalOutflows), `${fmtCurrency(facts.livingSpent)} living spend · ${livingPct}% of ${fmtCurrency(facts.livingPlanned)} plan`, 'tone-amber')}
-      ${kpiCard('Safe to Spend', fmtCurrency(facts.safeToSpend), `${fmtCurrency(facts.envelopeNetLeft)} in envelopes + ${fmtCurrency(facts.unassigned)} free`, 'tone-sage')}
-      ${kpiCard('Monthly Savings Rate', `${facts.savingsRate.toFixed(1)}%`, `${fmtCurrency(facts.netSaved)} net saved this month`, 'tone-slate')}
-    </section>
-
-    <section class="card paycheck-strip-card">
-      <div class="paycheck-strip">
-        <div class="paycheck-strip-head">
-          <h2 class="card-title">Paycheck Coverage</h2>
-          <p class="paycheck-note">${escapeHtml(facts.coverageHeadline)}</p>
-          <a class="card-link" href="#/planner">Paycheck Tools →</a>
-        </div>
-        <div class="paycheck-cells">
-          ${facts.paydays.map(coverageCell).join('')}
-        </div>
-      </div>
-    </section>
-
-    <div class="overview-grid">
-      <div class="stack-col">
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Category Budget Health</h2>
-            <a class="card-link" href="#/budget">Edit all ${facts.envelopes.length} envelopes →</a>
-          </div>
-          <div class="health-list">
-            ${facts.healthRows.map(healthRow).join('')}
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">6-Month Cash Flow</h2>
-            <span class="card-meta" style="display:flex;gap:12px">
-              <span style="display:inline-flex;align-items:center;gap:5px"><span class="cat-dot" style="background:#1b4d42"></span>Income</span>
-              <span style="display:inline-flex;align-items:center;gap:5px"><span class="cat-dot" style="background:#c87a19"></span>Outflows</span>
-              <span style="display:inline-flex;align-items:center;gap:5px"><span class="cat-dot" style="background:#257a5b"></span>Saved</span>
-            </span>
-          </div>
-          <div class="chart-wrap">${renderCashflowChart(facts.cashflowSeries)}</div>
-        </section>
-      </div>
-
-      <div class="stack-col">
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Spending Breakdown</h2>
-            <a class="card-link" href="#/transactions">View ledger →</a>
-          </div>
-          <div class="donut-layout">
-            <div class="chart-wrap">${renderSpendingDonut(facts.donutSlices, fmtCurrency(facts.livingSpent))}</div>
-            <ul class="donut-legend">
-              ${facts.donutLegend.map((slice) => `
-                <li class="legend-row">
-                  <span class="legend-name"><span class="cat-dot" style="background:${slice.color}"></span>${escapeHtml(slice.name)}</span>
-                  <span class="legend-val num">${fmtCurrency(slice.value)} (${slice.pct}%)</span>
-                </li>
-              `).join('')}
-            </ul>
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Upcoming Bills</h2>
-            <span class="card-meta">${fmtCurrency(facts.billTotals.remaining)} remaining due</span>
-          </div>
-          <div class="bills-mini-list">
-            ${facts.unpaidBills.map((bill) => upcomingBillRow(bill, state.activeMonth)).join('')}
-          </div>
-          <a class="card-link" href="#/bills">Open full bill calendar →</a>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">Savings Reserves</h2>
-            <a class="card-link" href="#/goals">All goals &amp; debt →</a>
-          </div>
-          <div class="goals-mini-grid">
-            ${state.goals.slice().sort((a, b) => b.saved - a.saved).slice(0, 2).map(reserveBox).join('')}
-          </div>
-        </section>
-      </div>
-    </div>
-  `;
-
-  container.querySelectorAll('[data-bill]').forEach((box) => {
-    box.addEventListener('change', () => {
-      const bill = state.bills.find((item) => item.id === box.getAttribute('data-bill'));
-      ctx.commit(toggleBillPaid(state, bill.id), bill.paid ? `Marked ${bill.name} unpaid.` : `Marked ${bill.name} paid.`);
-    });
-  });
-}
+export default renderOverview;
