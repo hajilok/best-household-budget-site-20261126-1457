@@ -108,6 +108,16 @@ export const HISTORICAL_CASHFLOW = [
   { key: '2026-08', label: 'Aug', income: 8260, spent: 6080, saved: 2180 },
 ];
 
+// November 2026 paydays, reconciled to the income transactions above
+// (tx-101..tx-104): Elena $2,410 on the 1st & 15th, Samira $1,800 on the 6th & 20th.
+// Total $8,420 — shown as income markers on the bill calendar.
+export const NOVEMBER_PAYDAYS = [
+  { day: 1, amount: 2410, payer: 'Cascade Health Payroll', member: 'Elena' },
+  { day: 6, amount: 1800, payer: 'Sound Transit Payroll', member: 'Samira' },
+  { day: 15, amount: 2410, payer: 'Cascade Health Payroll', member: 'Elena' },
+  { day: 20, amount: 1800, payer: 'Sound Transit Payroll', member: 'Samira' },
+];
+
 export const INITIAL_BILLS = [
   { id: 'bill-1', name: 'Rainier Mortgage', short: 'Mortgage', day: 1, amount: 1985, category: 'housing', autopay: true, paid: true },
   { id: 'bill-2', name: 'Townhome HOA Dues', short: 'HOA', day: 2, amount: 165, category: 'housing', autopay: true, paid: true },

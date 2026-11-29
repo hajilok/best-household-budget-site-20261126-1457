@@ -773,7 +773,7 @@ html, body {
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 
 .cal-dow {
@@ -789,7 +789,7 @@ html, body {
   min-height: 60px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 4px 5px;
+  padding: 3px 5px;
   background: var(--bg-card);
   display: flex;
   flex-direction: column;
@@ -825,6 +825,24 @@ html, body {
 }
 
 .cal-pill.due { background: var(--accent-amber-soft); color: #8c4d07; }
+
+.cal-pill.payday {
+  background: #d8ece3;
+  color: #14503d;
+}
+
+/* December preview list (Bills page) */
+.dec-list { display: flex; flex-direction: column; gap: 3px; }
+.dec-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 1px 0;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+.dec-row:last-child { border-bottom: 0; }
 
 /* Goals & Debt Lab */
 .goals-grid {
@@ -979,16 +997,20 @@ input[type="range"] { width: 100%; accent-color: var(--accent-forest); }
   .page-title { font-size: 17px; }
   .month-select { padding: 5px 8px; font-size: 12px; }
 
-  .app-view { padding: 12px 13px 20px; }
+  .app-view { padding: 10px 13px 20px; }
 
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
+    margin-bottom: 8px;
   }
 
-  .kpi-card { padding: 11px 12px; }
-  .kpi-value { font-size: 22px; }
+  .kpi-card { padding: 9px 12px; }
+  .kpi-value { font-size: 22px; margin: 2px 0 2px; }
   .kpi-note { font-size: 11px; }
+
+  .goal-card { padding: 8px 12px; }
+  .goals-grid { gap: 8px; margin-bottom: 7px; }
 
   .overview-grid,
   .rule-banner,

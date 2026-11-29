@@ -98,17 +98,17 @@ export function renderSavingsGoalsGrid(goals) {
     const monthsLeft = g.monthly > 0 ? Math.ceil(remaining / g.monthly) : 0;
     return `
       <article class="goal-card">
-        <div class="card-head" style="margin-bottom:5px">
+        <div class="card-head" style="margin-bottom:4px">
           <div>
             <h3 class="card-title" style="font-size:15px">${escapeHtml(g.name)}</h3>
             <span class="card-meta">${escapeHtml(g.kind)} · Target ${escapeHtml(g.targetDate)}</span>
           </div>
           <span class="tag tag-ok num">${pct}%</span>
         </div>
-        <div class="bar-track" style="height:8px;margin-bottom:6px">
+        <div class="bar-track" style="height:7px;margin-bottom:4px">
           <div class="bar-fill" style="width:${pct}%"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px">
           <strong class="num">${fmtCurrency(g.saved)} / ${fmtCurrency(g.target)}</strong>
           <span style="color:#5b6863" class="num">${remaining === 0 ? 'Funded!' : `${monthsLeft} mo at +${fmtCurrency(g.monthly)}/mo`}</span>
         </div>

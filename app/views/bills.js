@@ -1,5 +1,6 @@
 // Lazy-loaded Recurring Bills & November 2026 Due-Date Calendar page.
 import { toggleBillPaid, addRecurringBill, fmtCurrency } from '../store.js';
+import { NOVEMBER_PAYDAYS } from '../data/household-data.js';
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,6 +18,9 @@ export function renderBillCalendarGrid(bills) {
     byDay.set(b.day, arr);
   }
 
+  const paydayByDay = new Map();
+  for (const p of NOVEMBER_PAYDAYS) paydayByDay.set(p.day, p);
+
   let cells = '';
   for (let day = 1; day <= 30; day += 1) {
     const dayBills = byDay.get(day) ?? [];
@@ -26,10 +30,17 @@ export function renderBillCalendarGrid(bills) {
         <span class="cal-pill-amt">${fmtCurrency(b.amount)}</span>
       </div>
     `).join('');
+    const payday = paydayByDay.get(day);
+    const paydayPill = payday ? `
+      <div class="cal-pill payday" title="${escapeHtml(payday.payer)} — ${escapeHtml(payday.member)} — ${fmtCurrency(payday.amount)}">
+        <span class="cal-pill-name">Payday</span>
+        <span class="cal-pill-amt">${fmtCurrency(payday.amount)}</span>
+      </div>
+    ` : '';
     cells += `
       <div class="cal-cell ${day === 26 ? 'cal-today' : ''}">
         <span class="cal-day-num">${day}${day === 26 ? ' · Today' : ''}</span>
-        ${pills}
+        ${pills}${paydayPill}
       </div>
     `;
   }
@@ -58,6 +69,15 @@ export function render(container, state, ctx) {
     </div>
   `).join('');
 
+  const decemberFirst = [...state.bills].sort((a, b) => a.day - b.day).slice(0, 4);
+  const decemberRows = decemberFirst.map((b) => `
+    <div class="dec-row">
+      <span><strong>Dec ${b.day}</strong> · ${escapeHtml(b.name)} <span style="color:#5b6863">· ${b.autopay ? 'Autopay' : 'Manual'}</span></span>
+      <strong class="num">${fmtCurrency(b.amount)}</strong>
+    </div>
+  `).join('');
+  const decemberTotal = state.bills.reduce((s, b) => s + b.amount, 0);
+
   container.innerHTML = `
     <section class="kpi-grid">
       <article class="kpi-card">
@@ -83,13 +103,27 @@ export function render(container, state, ctx) {
     </section>
 
     <div class="bills-layout">
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">November 2026 Bill Calendar</h2>
-          <span class="card-meta">Green = Paid · Amber = Upcoming</span>
-        </div>
-        ${renderBillCalendarGrid(state.bills)}
-      </section>
+      <div class="stack-col">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">November 2026 Bill Calendar</h2>
+            <span class="card-meta">Green = Paid · Amber = Upcoming · Teal = Payday</span>
+          </div>
+          ${renderBillCalendarGrid(state.bills)}
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">December Preview — First Bills</h2>
+            <span class="card-meta">Same schedule rolls forward</span>
+          </div>
+          <div class="dec-list">${decemberRows}</div>
+          <p style="margin:4px 0 0;font-size:12px;color:#4e5c57">
+            <strong class="num">${state.bills.length - decemberFirst.length} more after Dec 5</strong> · December fixed bills
+            <strong class="num">${fmtCurrency(decemberTotal)}</strong> · checking covers it.
+          </p>
+        </section>
+      </div>
 
       <div class="stack-col">
         <section class="card">
