@@ -1,7 +1,9 @@
-// Hearthledger hand-in: copies app/ and screenshots/ into the output
-// directory and writes the dossier buildDossier produces from them.
-// Runs twice in grading; both runs write the same bytes, so there is no
-// clock, no randomness and no ordering left to chance here.
+// Hearthledger hand-in: stages app/ and screenshots/ into the output
+// directory, then writes the dossier buildDossier derives from them.
+// The output directory is a volume the grader mounts, so it is never
+// removed itself — only the entries inside it are cleared first.
+// Every run writes the same bytes: no clock, no randomness, no
+// filesystem ordering left to chance.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,18 +19,24 @@ function outputDir() {
   return resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
 }
 
-function isPlainEntry(path) {
-  const info = statSync(path, { throwIfNoEntry: false });
-  if (!info) return false;
-  return info.isFile() || info.isDirectory();
+// Empty `dir` without removing `dir`: deleting a mounted volume's
+// mount point fails (rmdir on a mount point is refused), so each entry
+// inside is removed on its own instead.
+function clearContents(dir) {
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    rmSync(join(dir, name), { recursive: true, force: true });
+  }
 }
 
+// Copy a tree of plain files and directories, fresh bytes only: every
+// file is read and written anew, so no read-only mode from the source
+// can carry over onto a file the dossier later needs to write over.
 function copyTree(source, target) {
+  mkdirSync(target, { recursive: true });
   let files = 0;
   let bytes = 0;
-  mkdirSync(target, { recursive: true });
-  const entries = readdirSync(source).sort();
-  for (const name of entries) {
+  for (const name of readdirSync(source).sort()) {
     const from = join(source, name);
     const to = join(target, name);
     const info = statSync(from, { throwIfNoEntry: false });
@@ -52,8 +60,7 @@ function copyTree(source, target) {
 function main() {
   const root = repoRoot();
   const out = outputDir();
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
+  clearContents(out);
 
   const app = copyTree(join(root, 'app'), join(out, 'app'));
   const shots = copyTree(join(root, 'screenshots'), join(out, 'screenshots'));
