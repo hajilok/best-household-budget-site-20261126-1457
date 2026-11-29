@@ -170,6 +170,29 @@ export function getPaycheckCoverage(state) {
   return { windows, shortfall, checkingBalance: state.checkingBalance };
 }
 
+// Cash on hand: starting checking + paychecks received − bills due, cumulative
+// through each November payday. Figures reconcile to HOUSEHOLD_PROFILE.checkingBalance,
+// NOVEMBER_PAYDAYS and INITIAL_BILLS in household-data.js.
+export function getCashOnHand(state) {
+  const days = [...NOVEMBER_PAYDAYS].sort((a, b) => a.day - b.day);
+  let paychecksIn = 0;
+  const windows = days.map((p) => {
+    paychecksIn += p.amount;
+    const dueBills = state.bills.filter((b) => b.day <= p.day);
+    const billsDue = dueBills.reduce((s, b) => s + b.amount, 0);
+    return {
+      ...p,
+      paychecksIn,
+      billsDue,
+      billCount: dueBills.length,
+      cash: state.checkingBalance + paychecksIn - billsDue,
+    };
+  });
+  const monthEndBills = state.bills.reduce((s, b) => s + b.amount, 0);
+  const monthEndCash = state.checkingBalance + paychecksIn - monthEndBills;
+  return { windows, monthEndCash, monthEndBills, checkingBalance: state.checkingBalance };
+}
+
 export function getCashflowSeries(state) {
   const recentMonths = [
     { key: '2026-09', label: 'Sep' },

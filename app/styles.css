@@ -453,6 +453,8 @@ html, body {
   align-items: start;
 }
 
+.overview-grid .stack-col { gap: 8px; }
+
 .stack-col {
   display: flex;
   flex-direction: column;
@@ -522,7 +524,7 @@ html, body {
 .chart-wrap { width: 100%; overflow: hidden; }
 
 /* Paycheck Coverage strip (Overview) */
-.paycheck-strip-card { margin-bottom: 11px; }
+.paycheck-strip-card { margin-bottom: 8px; }
 .paycheck-strip { display: flex; gap: 16px; align-items: center; }
 .paycheck-strip-head { flex: 0 0 262px; min-width: 0; }
 .paycheck-strip-head .card-title { margin-bottom: 2px; }
@@ -531,7 +533,7 @@ html, body {
 .paycheck-cell { background: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 5px 10px; }
 .paycheck-cell.is-short { border-color: var(--accent-coral); background: var(--accent-coral-soft); }
 .pc-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.pc-bar { height: 5px; margin: 4px 0; }
+.pc-bar { height: 8px; margin: 4px 0; }
 .pc-bottom { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ink-secondary); white-space: nowrap; }
 .pc-verdict { font-weight: 700; }
 .pc-verdict.ok { color: var(--accent-sage); }
@@ -540,8 +542,8 @@ html, body {
 
 .donut-layout {
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 10px;
   align-items: center;
 }
 
@@ -786,10 +788,12 @@ html, body {
   align-items: start;
 }
 
+.bills-layout .stack-col { gap: 6px; }
+
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 
 .cal-dow {
@@ -798,14 +802,14 @@ html, body {
   font-weight: 700;
   text-transform: uppercase;
   color: var(--ink-muted);
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .cal-cell {
-  min-height: 60px;
+  min-height: 48px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 3px 5px;
+  padding: 2px 4px;
   background: var(--bg-card);
   display: flex;
   flex-direction: column;
@@ -822,7 +826,7 @@ html, body {
   gap: 1px;
   font-size: 10px;
   line-height: 1.15;
-  padding: 3px 4px;
+  padding: 2px 4px;
   border-radius: 4px;
   background: var(--accent-sage-soft);
   color: #16523b;
@@ -840,6 +844,20 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Cash on Hand strip (Bills page): one-line header, four full-width cells. */
+.cash-strip-card { padding-top: 8px; padding-bottom: 8px; }
+
+/* Bills page only: tighten the KPI strip so calendar + cash strip + December
+   preview all stay inside the 1280x800 shot. */
+#app-view:has(.cash-strip-card) .kpi-grid { margin-bottom: 6px; }
+#app-view:has(.cash-strip-card) .kpi-card { padding-top: 7px; padding-bottom: 7px; }
+.cash-strip-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.cash-strip-head .card-title { margin-bottom: 0; white-space: nowrap; }
+.cash-strip-head .paycheck-note { margin-bottom: 0; }
+.cash-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cash-cell { padding: 4px 8px; }
+.cash-cell .pc-bar { margin: 3px 0; }
+
 .cal-pill.due { background: var(--accent-amber-soft); color: #8c4d07; }
 
 .cal-pill.payday {
@@ -855,7 +873,7 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   font-size: 12.5px;
-  padding: 1px 0;
+  padding: 0;
   border-bottom: 1px dashed var(--border-subtle);
 }
 .dec-row:last-child { border-bottom: 0; }

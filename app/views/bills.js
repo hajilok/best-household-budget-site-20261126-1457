@@ -1,5 +1,5 @@
 // Lazy-loaded Recurring Bills & November 2026 Due-Date Calendar page.
-import { toggleBillPaid, addRecurringBill, fmtCurrency } from '../store.js';
+import { toggleBillPaid, addRecurringBill, getCashOnHand, fmtCurrency } from '../store.js';
 import { NOVEMBER_PAYDAYS } from '../data/household-data.js';
 
 function escapeHtml(str) {
@@ -45,6 +45,28 @@ export function renderBillCalendarGrid(bills) {
     `;
   }
   return `<div class="cal-grid">${header}${cells}</div>`;
+}
+
+export function renderCashOnHandStrip(state) {
+  const cash = getCashOnHand(state);
+  const cells = cash.windows.map((w) => {
+    return `
+      <div class="paycheck-cell cash-cell">
+        <div class="pc-top"><span>Nov ${w.day} · ${escapeHtml(w.member)}</span><span class="num">${fmtCurrency(w.cash)}</span></div>
+        <div class="pc-bottom"><span>In ${fmtCurrency(w.paychecksIn)} · Out ${fmtCurrency(w.billsDue)}</span></div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <section class="card cash-strip-card" aria-label="Cash on hand after each payday">
+      <div class="cash-strip-head">
+        <h2 class="card-title">Cash on Hand</h2>
+        <div class="paycheck-note">Checking ${fmtCurrency(cash.checkingBalance)} + paychecks in − bills due · Nov 30: ${fmtCurrency(cash.monthEndCash)} left.</div>
+      </div>
+      <div class="paycheck-cells cash-cells">${cells}</div>
+    </section>
+  `;
 }
 
 export function render(container, state, ctx) {
@@ -111,6 +133,8 @@ export function render(container, state, ctx) {
           </div>
           ${renderBillCalendarGrid(state.bills)}
         </section>
+
+        ${renderCashOnHandStrip(state)}
 
         <section class="card">
           <div class="card-head">
