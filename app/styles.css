@@ -281,7 +281,7 @@ html, body {
 .mobile-add-btn { display: none; }
 
 .app-view {
-  padding: 11px 20px 12px;
+  padding: 9px 20px 8px;
   max-width: 1120px;
   width: 100%;
 }
@@ -357,7 +357,7 @@ html, body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 10px 15px;
+  padding: 9px 15px;
   box-shadow: var(--shadow-card);
 }
 
@@ -366,7 +366,7 @@ html, body {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 7px;
+  margin-bottom: 5px;
 }
 
 .card-title {
@@ -403,7 +403,7 @@ html, body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 11px 14px;
+  padding: 9px 14px;
   box-shadow: var(--shadow-card);
   position: relative;
   overflow: hidden;
@@ -433,11 +433,11 @@ html, body {
 
 .kpi-value {
   font-family: var(--font-serif);
-  font-size: 27px;
+  font-size: 25px;
   font-weight: 700;
   color: var(--ink-primary);
   line-height: 1.15;
-  margin: 4px 0 3px;
+  margin: 3px 0 2px;
 }
 
 .kpi-note {
@@ -449,14 +449,14 @@ html, body {
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
-  gap: 11px;
+  gap: 10px;
   align-items: start;
 }
 
 .stack-col {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -464,13 +464,13 @@ html, body {
 .health-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .health-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 10px;
+  gap: 2px 10px;
   align-items: center;
 }
 
@@ -520,11 +520,27 @@ html, body {
 
 /* SVG Charts */
 .chart-wrap { width: 100%; overflow: hidden; }
+
+/* Paycheck Coverage strip (Overview) */
+.paycheck-strip-card { margin-bottom: 11px; }
+.paycheck-strip { display: flex; gap: 16px; align-items: center; }
+.paycheck-strip-head { flex: 0 0 262px; min-width: 0; }
+.paycheck-strip-head .card-title { margin-bottom: 2px; }
+.paycheck-note { font-size: 11.5px; color: var(--ink-secondary); line-height: 1.35; margin-bottom: 3px; }
+.paycheck-cells { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.paycheck-cell { background: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 5px 10px; }
+.paycheck-cell.is-short { border-color: var(--accent-coral); background: var(--accent-coral-soft); }
+.pc-top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pc-bar { height: 5px; margin: 4px 0; }
+.pc-bottom { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ink-secondary); white-space: nowrap; }
+.pc-verdict { font-weight: 700; }
+.pc-verdict.ok { color: var(--accent-sage); }
+.pc-verdict.short { color: #a12f24; }
 .chart-svg { width: 100%; height: auto; display: block; }
 
 .donut-layout {
   display: grid;
-  grid-template-columns: 138px minmax(0, 1fr);
+  grid-template-columns: 108px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
 }
@@ -532,7 +548,7 @@ html, body {
 .donut-legend {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .legend-row {
@@ -540,7 +556,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .legend-left {
@@ -564,7 +580,7 @@ html, body {
 .bills-mini-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .bill-mini-item {
@@ -572,7 +588,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 10px;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg-paper);
   border: 1px solid var(--border-subtle);
@@ -605,7 +621,7 @@ html, body {
 }
 
 .goal-mini-box {
-  padding: 9px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg-paper);
   border: 1px solid var(--border-subtle);
@@ -1021,9 +1037,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent-forest); }
     grid-template-columns: 1fr;
   }
 
+  /* Mobile Overview: spending card (donut) first, donut stacked above legend. */
+  .overview-grid { display: flex; flex-direction: column; }
+  .overview-grid .stack-col:last-child { order: -1; }
+
+  .donut-layout { grid-template-columns: 1fr; justify-items: center; gap: 8px; }
+  .donut-layout .chart-svg { max-width: 150px; }
+  .donut-legend { width: 100%; }
+
+  /* Paycheck strip stacks: head on top, 2×2 cells below. */
+  .paycheck-strip { flex-direction: column; align-items: stretch; gap: 8px; }
+  .paycheck-strip-head { flex: none; }
+  .paycheck-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pc-top, .pc-bottom { white-space: normal; flex-wrap: wrap; }
+
   .envelope-groups { grid-template-columns: 1fr; }
 
-  .donut-layout { grid-template-columns: 120px minmax(0, 1fr); }
   .cal-cell { min-height: 54px; padding: 3px; }
 
   .mobile-nav {

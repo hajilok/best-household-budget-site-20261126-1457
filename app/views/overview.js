@@ -2,6 +2,7 @@
 import {
   getMonthSummary,
   getCashflowSeries,
+  getPaycheckCoverage,
   toggleBillPaid,
   fmtCurrency,
 } from '../store.js';
@@ -99,8 +100,42 @@ export function renderUpcomingBillsWidget(state) {
         <span class="card-meta num">${fmtCurrency(dueTotal)} remaining due</span>
       </div>
       <div class="bills-mini-list">${items}</div>
-      <div style="margin-top:9px;text-align:right">
+      <div style="margin-top:3px;text-align:right">
         <a class="card-link" href="#/bills">Open full bill calendar &rarr;</a>
+      </div>
+    </section>
+  `;
+}
+
+export function renderPaycheckStrip(state) {
+  const coverage = getPaycheckCoverage(state);
+  const cells = coverage.windows.map((w) => {
+    const range = w.startDay === w.endDay ? `Nov ${w.startDay}` : `Nov ${w.startDay}–${w.endDay}`;
+    const verdict = w.short
+      ? `<span class="pc-verdict short">${fmtCurrency(w.billsDue - w.amount)} short</span>`
+      : `<span class="pc-verdict ok">${fmtCurrency(w.leftover)} left</span>`;
+    return `
+      <div class="paycheck-cell ${w.short ? 'is-short' : ''}">
+        <div class="pc-top"><span>Nov ${w.day} · ${escapeHtml(w.member)}</span><span class="num">${fmtCurrency(w.amount)}</span></div>
+        <div class="bar-track pc-bar"><div class="bar-fill ${w.short ? 'over' : ''}" style="width:${w.coverPct}%"></div></div>
+        <div class="pc-bottom"><span>Bills ${range} · ${fmtCurrency(w.billsDue)}</span>${verdict}</div>
+      </div>
+    `;
+  }).join('');
+
+  const note = coverage.shortfall > 0
+    ? `Nov 1 is ${fmtCurrency(coverage.shortfall)} short — checking covers it.`
+    : 'Every payday covers the bills due before the next one.';
+
+  return `
+    <section class="card paycheck-strip-card" aria-label="Paycheck coverage">
+      <div class="paycheck-strip">
+        <div class="paycheck-strip-head">
+          <h2 class="card-title">Paycheck Coverage</h2>
+          <div class="paycheck-note">${note}</div>
+          <a class="card-link" href="#/planner">Paycheck Tools &rarr;</a>
+        </div>
+        <div class="paycheck-cells">${cells}</div>
       </div>
     </section>
   `;
@@ -141,6 +176,7 @@ export function renderOverviewView(container, state, ctx) {
 
   container.innerHTML = `
     ${renderKpiStrip(summary)}
+    ${renderPaycheckStrip(state)}
     <div class="overview-grid">
       <div class="stack-col">
         ${renderCategoryHealthCard(summary)}

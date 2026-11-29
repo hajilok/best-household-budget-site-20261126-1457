@@ -7,6 +7,7 @@ import {
   INITIAL_BILLS,
   INITIAL_GOALS,
   INITIAL_DEBTS,
+  NOVEMBER_PAYDAYS,
 } from './data/household-data.js';
 
 const STORAGE_KEY = 'hearthledger_state_v1';
@@ -142,6 +143,31 @@ export function getMonthSummary(state, monthKey = state.activeMonth) {
     emergencySaved: emergencyGoal ? emergencyGoal.saved : 0,
     breakdown,
   };
+}
+
+// Paycheck coverage: each November payday vs the bills due before the next
+// payday lands. Windows run payday-to-payday; the last window runs to Nov 30.
+// Figures reconcile to NOVEMBER_PAYDAYS and INITIAL_BILLS in household-data.js.
+export function getPaycheckCoverage(state) {
+  const days = [...NOVEMBER_PAYDAYS].sort((a, b) => a.day - b.day);
+  const windows = days.map((p, i) => {
+    const startDay = p.day;
+    const endDay = i + 1 < days.length ? days[i + 1].day - 1 : 30;
+    const windowBills = state.bills.filter((b) => b.day >= startDay && b.day <= endDay);
+    const billsDue = windowBills.reduce((s, b) => s + b.amount, 0);
+    return {
+      ...p,
+      startDay,
+      endDay,
+      billCount: windowBills.length,
+      billsDue,
+      leftover: p.amount - billsDue,
+      short: billsDue > p.amount,
+      coverPct: p.amount > 0 ? Math.min(100, Math.round((billsDue / p.amount) * 100)) : 0,
+    };
+  });
+  const shortfall = windows.filter((w) => w.short).reduce((s, w) => s + (w.billsDue - w.amount), 0);
+  return { windows, shortfall, checkingBalance: state.checkingBalance };
 }
 
 export function getCashflowSeries(state) {

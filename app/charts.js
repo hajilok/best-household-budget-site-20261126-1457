@@ -2,7 +2,7 @@
 
 export function renderCashflowChart(series) {
   const width = 560;
-  const height = 164;
+  const height = 96;
   const padL = 44;
   const padR = 14;
   const padT = 12;
